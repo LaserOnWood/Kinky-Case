@@ -967,3 +967,80 @@ body::before {
     filter: blur(10px) saturate(2);
   }
 }
+/* ===== Relance d'une roulette ===== */
+.reel-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.reel-row .roulette-window {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.reroll-btn {
+  display: flex;
+  flex: 0 0 116px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 116px;
+  padding: 10px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #171717;
+  background: var(--accent-strong);
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: 0.2s;
+}
+.reroll-btn-icon {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+.reroll-btn:hover:not(:disabled) {
+  background: var(--accent-strong-hover);
+  transform: translateY(-1px);
+}
+.reroll-btn:focus-visible {
+  outline: 3px solid var(--accent-strong-hover);
+  outline-offset: 2px;
+}
+.reroll-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Mobile : bouton plus étroit, sans libellé */
+@media (max-width: 575px) {
+  .reroll-btn {
+    flex-basis: 76px;
+    width: 76px;
+    padding: 6px;
+  }
+  .reroll-btn-label {
+    display: none;
+  }
+}
+
+/* Lots : roulettes compactes, bouton compact */
+.reels.is-bundle .reroll-btn {
+  flex-basis: 88px;
+  width: 88px;
+  padding: 6px;
+}
+.reels.is-bundle .reroll-btn-icon {
+  font-size: 1.5rem;
+}
+.reels.is-bundle .reroll-btn-label {
+  display: none;
+}
+@media (max-width: 575px) {
+  .reels.is-bundle .reroll-btn {
+    flex-basis: 64px;
+    width: 64px;
+  }
+}

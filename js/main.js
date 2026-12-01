@@ -223,6 +223,7 @@ if (wanted) {
 }
 let selectedcase = visibleCases()[0];
 let busy = false;
+let lastOpening = null; // dernière ouverture sauvegardée : { boxes, wins, ts, bundleId }
 
 function readStoredState() {
     return {
@@ -320,9 +321,18 @@ function itemCard(item) {
     return `<div class="reel-item ${item.rarity}"><div class="reel-icon">${item.icon}</div><div class="reel-name">${item.name}</div><div class="rarity">${RARITIES[item.rarity].label}</div></div>`;
 }
 
-function reelMarkup(box) {
+function reelMarkup(box, index) {
     const cards = Array.from({ length: 11 }, (_, i) => itemCard(box.items[i % box.items.length])).join("");
-    return `<div class="roulette-window" data-theme="${box.id}"><div class="marker"></div><div class="track">${cards}</div></div>`;
+    // Bouton de relance à côté de la roulette, désactivé tant qu'aucun résultat n'est sauvegardé.
+    const reroll = `<button type="button" class="reroll-btn" data-reel="${index}" aria-label="Relancer la roulette ${box.name}" title="Relancer cette roulette" disabled><span class="reroll-btn-icon" aria-hidden="true">🔄</span><span class="reroll-btn-label">Relancer</span></button>`;
+    return `<div class="reel-row" data-theme="${box.id}"><div class="roulette-window" data-theme="${box.id}"><div class="marker"></div><div class="track">${cards}</div></div>${reroll}</div>`;
+}
+
+function updateRerollButtons() {
+    document.querySelectorAll("#reels .reroll-btn").forEach((btn) => {
+        // Toujours présent (pas de décalage de la roulette) : actif seulement après un résultat sauvegardé.
+        btn.disabled = busy || !lastOpening;
+    });
 }
 
 function renderSelected() {
@@ -340,8 +350,10 @@ function renderSelected() {
         boxes.length > 1
             ? "Les résultats sont déterminés avant l'animation."
             : "Le résultat est déterminé avant l'animation.";
-    $("reels").innerHTML = boxes.map(reelMarkup).join("");
+    lastOpening = null;
+    $("reels").innerHTML = boxes.map((box, i) => reelMarkup(box, i)).join("");
     $("reels").classList.toggle("is-bundle", boxes.length > 1);
+    updateRerollButtons();
     applyAutoAccents();
 }
 
@@ -518,6 +530,8 @@ function spinReel(windowEl, box, win, duration) {
 async function opencase() {
     if (busy) return;
     busy = true;
+    lastOpening = null;
+    updateRerollButtons();
     $("open-btn").disabled = true;
     $("reset-btn").disabled = true;
     $("result").classList.add("d-none");
@@ -533,11 +547,12 @@ async function opencase() {
 
     try {
         const now = Date.now();
+        const openingTs = isSupportedTimestamp(now) ? now : null;
         pendingOpenings.push({
             wins,
             boxes,
             bundleId: caseAtOpening.bundle ? caseAtOpening.id : undefined,
-            ts: isSupportedTimestamp(now) ? now : null,
+            ts: openingTs,
         });
         const openingsToPersist = [...pendingOpenings];
         const saved = await mutateStoredState(({ inventory: currentInventory, history: currentHistory }) => {
@@ -558,6 +573,10 @@ async function opencase() {
             return { inventory: nextInventory, history: nextHistory };
         });
         if (saved) pendingOpenings = [];
+        // Relance possible (caisse simple ou lot) uniquement si le gain est bien sauvegardé.
+        lastOpening = saved
+            ? { boxes, wins: [...wins], ts: openingTs, bundleId: caseAtOpening.bundle ? caseAtOpening.id : undefined }
+            : null;
 
         await Promise.all(windows.map((w, i) => spinReel(w, boxes[i], wins[i], durations[i])));
 
@@ -582,8 +601,73 @@ async function opencase() {
         $("open-btn").disabled = false;
         $("reset-btn").disabled = false;
         busy = false;
+        updateRerollButtons();
     }
 }
+
+// Relance UNE roulette (caisse simple ou lot) : le nouveau gain remplace l'ancien dans la collection
+// et dans l'historique (même entrée). Relances illimitées.
+async function rerollReel(index) {
+    if (busy || !lastOpening) return;
+    const { boxes, wins, ts, bundleId } = lastOpening;
+    const box = boxes[index];
+    const oldWin = wins[index];
+    if (!box || !oldWin) return;
+    const newWin = drawItem(box);
+
+    busy = true;
+    $("open-btn").disabled = true;
+    $("reset-btn").disabled = true;
+    updateRerollButtons();
+    $("result").classList.add("d-none");
+    try {
+        const saved = await mutateStoredState(
+            ({ inventory: currentInventory, history: currentHistory }) => {
+                const nextInventory = { ...currentInventory };
+                if (nextInventory[oldWin.id] > 1) nextInventory[oldWin.id] -= 1;
+                else delete nextInventory[oldWin.id];
+                nextInventory[newWin.id] = Math.min(MAX_COUNT, (nextInventory[newWin.id] || 0) + 1);
+                const at = currentHistory.findIndex(
+                    (e) => e.ts === ts && e.caseId === box.id && e.itemId === oldWin.id && e.bundleId === bundleId,
+                );
+                const nextHistory =
+                    at === -1 ? currentHistory : currentHistory.map((e, i) => (i === at ? { ...e, itemId: newWin.id } : e));
+                return { inventory: nextInventory, history: nextHistory };
+            },
+            { keepChangesOnFailure: false },
+        );
+
+        if (!saved) {
+            $("opening-hint").textContent = "Relance annulée : impossible de sauvegarder la modification.";
+            showToast("Relance impossible : vos données ont été conservées.");
+            renderResult(wins);
+            return;
+        }
+
+        wins[index] = newWin;
+        const windowEl = document.querySelectorAll("#reels .roulette-window")[index];
+        await spinReel(windowEl, box, newWin, prefersReducedMotion() ? 0 : SPIN_DURATION_MS);
+
+        renderResult(wins);
+        renderCollection();
+        renderHistory();
+        $("opening-hint").textContent = `Roulette « ${box.name} » relancée : le nouveau gain remplace l'ancien.`;
+        showToast(`${newWin.name} remplace ${oldWin.name}.`);
+    } catch (error) {
+        console.error("La relance n'a pas pu être finalisée.", error);
+        $("opening-hint").textContent = "La relance n'a pas pu être finalisée. Vérifiez l'historique et la collection.";
+    } finally {
+        $("open-btn").disabled = false;
+        $("reset-btn").disabled = false;
+        busy = false;
+        updateRerollButtons();
+    }
+}
+
+$("reels").addEventListener("click", (event) => {
+    const btn = event.target.closest(".reroll-btn");
+    if (btn) rerollReel(Number(btn.dataset.reel));
+});
 
 // ---- Événements
 function scrollToOpeningHeader() {
