@@ -1044,3 +1044,10 @@ body::before {
     width: 64px;
   }
 }
+
+/* ===== Historique des versions (modal) ===== */
+.changelog-entry + .changelog-entry {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}

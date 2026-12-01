@@ -1,5 +1,6 @@
 import { RARITIES, CASES, LOCKED_CASES } from "../assets/data/cases.js";
 import { drawItem, formatPercent, rarityGroups, validateCases } from "./odds.js";
+import { APP_VERSION, CHANGELOG } from "../assets/data/changelog.js";
 
 const MAX_COUNT = 1_000_000_000;
 const MAX_HISTORY = 60;
@@ -844,6 +845,46 @@ $("nav").addEventListener("hidden.bs.collapse", () => {
     $("nav-toggle").setAttribute("aria-expanded", "false");
     updateNavOffset();
 });
+
+// ---- Version et historique des mises à jour
+const changelogDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
+
+function renderChangelog() {
+    const container = $("changelog-content");
+    container.replaceChildren();
+    CHANGELOG.forEach((entry, index) => {
+        const block = document.createElement("section");
+        block.className = "changelog-entry";
+
+        const title = document.createElement("h3");
+        title.className = "h6 mb-1";
+        title.textContent = `Version ${entry.version}`;
+        if (index === 0) {
+            const tag = document.createElement("span");
+            tag.className = "tag ms-2";
+            tag.textContent = "Actuelle";
+            title.append(tag);
+        }
+
+        const date = document.createElement("div");
+        date.className = "small subtle mb-2";
+        date.textContent = changelogDate.format(new Date(`${entry.date}T12:00:00`));
+
+        const list = document.createElement("ul");
+        list.className = "small mb-0";
+        entry.changes.forEach((text) => {
+            const li = document.createElement("li");
+            li.textContent = text;
+            list.append(li);
+        });
+
+        block.append(title, date, list);
+        container.append(block);
+    });
+}
+
+$("app-version").textContent = APP_VERSION;
+$("changelog-modal").addEventListener("show.bs.modal", renderChangelog);
 
 validateCases([...CASES, ...LOCKED_CASES]);
 rendercases();

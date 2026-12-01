@@ -1,5 +1,5 @@
 // Incrémente cette version à chaque mise à jour du shell précaché.
-const CACHE_NAME = "kinky-case-v3";
+const CACHE_NAME = "kinky-case-v4";
 const CACHE_PREFIX = "kinky-case-";
 const APP_BASE_URL = new URL("./", self.registration.scope);
 
@@ -13,6 +13,7 @@ const APP_SHELL_PATHS = [
   "./js/odds.js",
   "./js/pwa.js",
   "./assets/data/cases.js",
+  "./assets/data/changelog.js",
   "./assets/icons/favicon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/img/cases/amethyste.webp",

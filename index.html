@@ -220,6 +220,17 @@
           Synchronisation entre onglets sans verrouillage natif : évitez les
           modifications simultanées, qui peuvent s’écraser.
         </p>
+        <p class="mt-2 mb-0">
+          <button
+            type="button"
+            class="btn-quiet small"
+            id="version-btn"
+            data-bs-toggle="modal"
+            data-bs-target="#changelog-modal"
+          >
+            Version <span id="app-version"></span>
+          </button>
+        </p>
       </footer>
     </main>
     <div
@@ -245,6 +256,35 @@
             ></button>
           </div>
           <div class="modal-body pt-0" id="odds-content"></div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="modal fade"
+      id="changelog-modal"
+      tabindex="-1"
+      aria-labelledby="changelog-title"
+      aria-hidden="true"
+      data-bs-theme="dark"
+    >
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+          <div class="modal-header border-0">
+            <div>
+              <div class="eyebrow mb-1">Mises à jour</div>
+              <h2 class="modal-title section-title" id="changelog-title">
+                Historique des versions
+              </h2>
+            </div>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Fermer"
+            ></button>
+          </div>
+          <div class="modal-body pt-0" id="changelog-content"></div>
         </div>
       </div>
     </div>
